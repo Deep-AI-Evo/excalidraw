@@ -1,0 +1,21 @@
+{
+  // Cloudflare Workers 部署配置（角色等价于仓库里的 vercel.json）
+  "name": "deepaievo-board",
+  // 后端 API：/api/* 的请求先进 Worker 代码；白板页面本身走静态资源
+  "main": "worker/index.js",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    // vercel.json 的 outputDirectory 也是这个目录
+    "directory": "excalidraw-app/build",
+    // SPA 回退：未知路径返回 index.html（和 vercel.json 的 rewrite 行为一致）
+    "not_found_handling": "single-page-application",
+    // /api/* 先进 Worker（其余路径本来就会在资产未命中时进 Worker，这里显式声明更稳）
+    "run_worker_first": ["/api/*"]
+  },
+  // 必须保持 true：openlabs.live/builder/domain 绑定后，请求先到 OpenLabs 的
+  // Worker 再转发到这个 workers.dev 地址
+  "workers_dev": true,
+  // 不生成公开的预览地址（简报第 18 页踩坑项）
+  "preview_urls": false,
+  "observability": { "enabled": true }
+}

@@ -157,6 +157,13 @@ export default defineConfig(({ mode }) => {
       port: Number(envVars.VITE_APP_PORT || 3000),
       // open the browser
       open: true,
+      // 本地开发时把 /api 转发到线上 Worker（token 存在 Worker 侧，本地无密钥）
+      proxy: {
+        "/api": {
+          target: "https://deepaievo-board.deepaievo.workers.dev",
+          changeOrigin: true,
+        },
+      },
     },
     // We need to specify the envDir since now there are no
     //more located in parallel with the vite.config.ts file but in parent dir

@@ -154,6 +154,12 @@ const ALLOWED_DOMAINS = new Set([
   "reddit.com",
   "forms.microsoft.com",
   "instagram.com",
+  // ── Lesson 1 作业：白板内嵌云端 VS Code ──
+  // 注意：本文件下方 matchHostname 在参数为 Set 时检查的是 ALLOWED_DOMAINS，
+  // 所以这两处（连同下方 ALLOW_SAME_ORIGIN）都要加，iframe 才能拿到
+  // allow-same-origin —— 否则 code-server 在 opaque origin 下无法用存储，直接白屏。
+  "*.builder.openlabs.live",
+  "*.daytonaproxy01.net",
 ]);
 
 const ALLOW_SAME_ORIGIN = new Set([
@@ -170,6 +176,12 @@ const ALLOW_SAME_ORIGIN = new Set([
   "reddit.com",
   "forms.microsoft.com",
   "instagram.com",
+  // ── Lesson 1 作业：白板内嵌云端 VS Code ──
+  // 元素的稳定链接（/api/vscode-frame 与白板同源，302 到最新预览链接）。
+  // code-server 的 workbench 需要 localStorage/IndexedDB，没有 allow-same-origin
+  // 会变成 opaque origin 直接白屏。
+  "*.builder.openlabs.live",
+  "*.daytonaproxy01.net",
 ]);
 
 export const createSrcDoc = (body: string) => {

@@ -47,6 +47,7 @@ import {
   youtubeIcon,
 } from "@excalidraw/excalidraw/components/icons";
 import { isElementLink } from "@excalidraw/element";
+import { VsCodeTopRightUI } from "./components/VSCodeButton";
 import {
   bumpElementVersions,
   restoreAppState,
@@ -967,6 +968,32 @@ const ExcalidrawWrapper = () => {
         userToFollow={userToFollow}
         onChange={onChange}
         onExport={onExport}
+        /* Lesson 1 作业：右上角「VS Code」按钮（验收 #1/#2） */
+        renderTopRightUI={(isMobile) =>
+          isMobile ? null : <VsCodeTopRightUI excalidrawAPI={excalidrawAPI} />
+        }
+        /* Lesson 1 作业：嵌入白名单扩展——放行沙箱预览域名、自家 /api/vscode-frame
+           和正式域名；其余域名回落到默认白名单（返回 undefined） */
+        validateEmbeddable={(link) => {
+          try {
+            const u = new URL(link);
+            if (u.hostname.endsWith(".daytonaproxy01.net")) {
+              return true; // 沙箱预览链接（1 小时临时地址）
+            }
+            if (
+              u.origin === window.location.origin &&
+              u.pathname === "/api/vscode-frame"
+            ) {
+              return true; // VS Code 元素存的稳定链接
+            }
+            if (u.hostname.endsWith(".builder.openlabs.live")) {
+              return true; // 我们的正式域名
+            }
+          } catch {
+            // 非法 URL 交给默认校验（会拒绝）
+          }
+          return undefined;
+        }}
         initialData={initialStatePromiseRef.current.promise}
         isCollaborating={isCollaborating}
         onPointerUpdate={collabAPI?.onPointerUpdate}

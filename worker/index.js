@@ -22,7 +22,10 @@
  */
 
 // Durable Object：板存储（Lesson 2）。wrangler 依据这里的导出注册 DO 类。
-export { BoardStore } from "./board.js";
+import { BoardStore } from "./board.js";
+// Durable Object：MCP 服务器（Lesson 2，agents 框架处理协议握手/SSE/会话）
+import { BoardMCP } from "./mcp.js";
+export { BoardStore, BoardMCP };
 
 const API = "https://openlabs.live/api/builder-sandbox/v1";
 const CODE_SERVER_VERSION = "4.146.0";
@@ -129,7 +132,7 @@ async function ensureCodeServer(env) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
     // wrangler.jsonc 的 run_worker_first 已把 /api/* 送进来；其余路径交还静态资源
@@ -167,6 +170,18 @@ export default {
       doUrl.hostname = "board-store.internal";
       doUrl.pathname = url.pathname.replace("/api/board", "/items") || "/items";
       return stub.fetch(new Request(doUrl, request));
+    }
+
+    /* ── Lesson 2 · MCP 服务器端点：Bearer MCP_KEY 鉴权（无/错 → 401）── */
+    if (url.pathname === "/api/mcp") {
+      const given = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+      const expect = env.MCP_KEY || "";
+      const a = new TextEncoder().encode(given);
+      const b = new TextEncoder().encode(expect);
+      const ok =
+        a.length === b.length && a.length > 0 && crypto.subtle.timingSafeEqual(a, b);
+      if (!ok) return json({ error: "missing or wrong MCP_KEY" }, 401);
+      return BoardMCP.serve("/api/mcp").fetch(request, env, ctx);
     }
 
     if (url.pathname === "/api/vscode") {

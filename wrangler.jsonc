@@ -6,9 +6,18 @@
   "compatibility_date": "2026-12-01",
   // Lesson 2：板存储（每块板一个 BoardStore 实例，SQLite 后端）
   "durable_objects": {
-    "bindings": [{ "name": "BOARD_STORE", "class_name": "BoardStore" }]
+    "bindings": [
+      { "name": "BOARD_STORE", "class_name": "BoardStore" },
+      // MCP 服务器（agents 框架的 McpAgent 也是 DO）
+      { "name": "MCP_OBJECT", "class_name": "BoardMCP" }
+    ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["BoardStore"] }],
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["BoardStore"] },
+    { "tag": "v2", "new_sqlite_classes": ["BoardMCP"] }
+  ],
+  // agents / MCP SDK 需要 node 兼容层
+  "compatibility_flags": ["nodejs_compat"],
   "assets": {
     // vercel.json 的 outputDirectory 也是这个目录
     "directory": "excalidraw-app/build",

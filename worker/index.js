@@ -1,5 +1,6 @@
 /**
  * Lesson 1 作业 · 后端 API（白板前端唯一允许调用的服务端接口）
+ * Lesson 2 起扩展为本白板的 MCP 服务器（/api/mcp）+ 板存储（/api/board）
  *
  * 原理（对应简报图 1 的 ②③ 步）：
  *   白板(浏览器,无token) → 本 Worker(/api/*) → OpenLabs 沙箱 API(带 token) → Daytona 机器
@@ -9,12 +10,19 @@
  *   GET /api/vscode  → { url, port, expiresAt, usage } 确保机器开着、code-server 在跑，
  *                                                       返回一条新预览链接（1 小时有效）。
  *                                                       前端元素每次打开都重新调它，过期自然解决。
+ *   GET /api/board   → { items, version }              板上 MCP 元素（Lesson 2）
+ *   PUT /api/board   → 写入 items（Bearer MCP_KEY）     仅 MCP 服务端调用
+ *   POST /api/board/delete|clear（Bearer MCP_KEY）
  *
  * 安全约定：
- *   - OPENLABS_TOKEN 是 Worker secret（npx wrangler secret put），只存在服务端，不进代码/Git/前端
- *   - 本接口未做鉴权：拿到你域名的人都能触发开机、共享你的机器和每日 3 小时
+ *   - OPENLABS_TOKEN / MCP_KEY 是 Worker secret（npx wrangler secret put），只存在服务端
+ *   - /api/vscode* 未做鉴权：拿到你域名的人都能触发开机、共享你的机器和每日 3 小时
  *     （简报「一人一机」坑位说明的既有现实；改进思路见任务日志）
+ *   - /api/board 的写操作需要 MCP_KEY；浏览器只 GET 轮询
  */
+
+// Durable Object：板存储（Lesson 2）。wrangler 依据这里的导出注册 DO 类。
+export { BoardStore } from "./board.js";
 
 const API = "https://openlabs.live/api/builder-sandbox/v1";
 const CODE_SERVER_VERSION = "4.146.0";
@@ -132,7 +140,33 @@ export default {
     }
 
     if (url.pathname === "/api/health") {
-      return json({ ok: true, time: new Date().toISOString() });
+      return json({
+        ok: true,
+        time: new Date().toISOString(),
+        lesson2: { mcp: Boolean(env.MCP_KEY), board: Boolean(env.BOARD_STORE) },
+      });
+    }
+
+    /* ── Lesson 2 · 板存储路由：浏览器 GET 轮询；写操作需要 Bearer MCP_KEY ── */
+    if (url.pathname === "/api/board" || url.pathname.startsWith("/api/board/")) {
+      if (!env.BOARD_STORE) return json({ error: "BOARD_STORE 未绑定" }, 500);
+      const needsAuth = request.method !== "GET";
+      if (needsAuth) {
+        const given = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+        const expect = env.MCP_KEY || "";
+        const a = new TextEncoder().encode(given);
+        const b = new TextEncoder().encode(expect);
+        const ok =
+          a.length === b.length &&
+          a.length > 0 &&
+          crypto.subtle.timingSafeEqual(a, b);
+        if (!ok) return json({ error: "missing or wrong MCP_KEY" }, 401);
+      }
+      const stub = env.BOARD_STORE.get(env.BOARD_STORE.idFromName("main"));
+      const doUrl = new URL(request.url);
+      doUrl.hostname = "board-store.internal";
+      doUrl.pathname = url.pathname.replace("/api/board", "/items") || "/items";
+      return stub.fetch(new Request(doUrl, request));
     }
 
     if (url.pathname === "/api/vscode") {

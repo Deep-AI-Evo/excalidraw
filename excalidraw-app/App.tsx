@@ -48,6 +48,7 @@ import {
 } from "@excalidraw/excalidraw/components/icons";
 import { isElementLink } from "@excalidraw/element";
 import { VsCodeTopRightUI } from "./components/VSCodeButton";
+import { startBoardPolling } from "./boardSync";
 import {
   bumpElementVersions,
   restoreAppState,
@@ -376,6 +377,14 @@ const initializeScene = async (opts: {
 
 const ExcalidrawWrapper = () => {
   const excalidrawAPI = useExcalidrawAPI();
+
+  // Lesson 2 · 板同步：轮询 /api/board，把 MCP 写入的语义元素渲染上白板
+  useEffect(() => {
+    if (!excalidrawAPI) {
+      return;
+    }
+    return startBoardPolling(excalidrawAPI, 2000);
+  }, [excalidrawAPI]);
 
   const [errorMessage, setErrorMessage] = useState("");
   const isCollabDisabled = isRunningInIframe();

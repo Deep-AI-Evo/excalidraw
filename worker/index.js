@@ -25,6 +25,8 @@
 import { BoardStore } from "./board.js";
 // Durable Object：MCP 服务器（Lesson 2，agents 框架处理协议握手/SSE/会话）
 import { BoardMCP } from "./mcp.js";
+// Lesson 2 · 板上聊天框的后端（自己 /api/mcp 的 MCP 客户端 + DeepSeek 循环）
+import { handleChat } from "./chat.js";
 export { BoardStore, BoardMCP };
 
 const API = "https://openlabs.live/api/builder-sandbox/v1";
@@ -182,6 +184,11 @@ export default {
         a.length === b.length && a.length > 0 && crypto.subtle.timingSafeEqual(a, b);
       if (!ok) return json({ error: "missing or wrong MCP_KEY" }, 401);
       return BoardMCP.serve("/api/mcp").fetch(request, env, ctx);
+    }
+
+    /* ── Lesson 2 · 板上聊天框后端（fail-closed）── */
+    if (url.pathname === "/api/chat") {
+      return handleChat(request, env);
     }
 
     if (url.pathname === "/api/vscode") {

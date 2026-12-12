@@ -48,6 +48,7 @@ import {
 } from "@excalidraw/excalidraw/components/icons";
 import { isElementLink } from "@excalidraw/element";
 import { VsCodeTopRightUI } from "./components/VSCodeButton";
+import { ChatBox } from "./components/ChatBox";
 import { startBoardPolling } from "./boardSync";
 import {
   bumpElementVersions,
@@ -971,6 +972,7 @@ const ExcalidrawWrapper = () => {
         "is-collaborating": isCollaborating,
       })}
     >
+      <ChatBox />
       <Excalidraw
         fontProviders={fontProviders}
         viewportStatusFrame={viewportStatusFrame}

@@ -18,6 +18,11 @@
   ],
   // agents / MCP SDK 需要 node 兼容层
   "compatibility_flags": ["nodejs_compat"],
+  // Lesson 2 · 聊天框模型（非密钥；密钥用 wrangler secret put CHAT_MODEL_KEY）
+  "vars": {
+    "CHAT_MODEL_BASE_URL": "https://api.deepseek.com",
+    "CHAT_MODEL": "deepseek-chat"
+  },
   "assets": {
     // vercel.json 的 outputDirectory 也是这个目录
     "directory": "excalidraw-app/build",

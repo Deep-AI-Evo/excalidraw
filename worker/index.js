@@ -30,7 +30,7 @@ const json = (data, status = 200) =>
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** 调 OpenLabs 沙箱 API。token 只在这里出现。 */
+/** 调 OpenLabs 沙箱 API。token 只在这里出现。非 2xx 抛出带 status/message 的错误。 */
 async function call(env, method, path, body) {
   const r = await fetch(`${API}${path}`, {
     method,
@@ -42,9 +42,35 @@ async function call(env, method, path, body) {
   });
   const data = await r.json().catch(() => ({}));
   if (!r.ok) {
-    throw new Error(`sandbox ${method} ${path} -> ${r.status} ${data.error || data.message || ""}`);
+    const e = new Error(
+      `sandbox ${method} ${path} -> ${r.status} ${data.error || data.message || ""}`,
+    );
+    e.status = r.status;
+    e.detail = data.message || data.error || "";
+    throw e;
   }
   return data;
+}
+
+/* 429（每日 3 小时配额用完）时给人看的提示页，含恢复时间。 */
+function quotaHtml(detail) {
+  const msg = detail || "daily sandbox limit reached";
+  const reset = /(\d{2}:\d{2}(:\d{2})?)/.exec(msg)?.[1] ?? "08:00";
+  return new Response(
+    `<!doctype html><html lang="zh-CN"><meta charset="utf-8">` +
+      `<meta name="viewport" content="width=device-width,initial-scale=1">` +
+      `<body style="font-family:system-ui,sans-serif;background:#06070c;color:#eee8de;` +
+      `display:grid;place-items:center;height:100vh;margin:0;text-align:center">` +
+      `<div style="max-width:560px;padding:24px">` +
+      `<h1 style="font-size:20px">⏳ 今日沙箱配额已用完</h1>` +
+      `<p style="line-height:1.7">云机器每天累计可运行 3 小时（平台规则），<br>` +
+      `今天的额度已用完，北京时间 <b style="color:#ff7a50">${reset}</b> 起自动恢复` +
+      `（UTC 0 点重置）。<br>恢复后<b>刷新本页</b>即可继续，文件都已保留。</p>` +
+      `<p style="color:#8a8e9c;font-size:13px">Daily sandbox quota (3 h) exhausted. ` +
+      `Resets at 00:00 UTC. Refresh after that — your files are safe.</p>` +
+      `<p style="color:#5b6072;font-size:12px">${msg}</p></div></body></html>`,
+    { status: 429, headers: { "content-type": "text/html; charset=utf-8" } },
+  );
 }
 
 /** 开机：POST /sandbox 没有就建、停着就开；轮询直到 state === "started"（官方客户端同款逻辑） */
@@ -117,6 +143,22 @@ export default {
         const { usage } = await call(env, "GET", "/sandbox");
         return json({ url: p.url, port: p.port, expiresAt: p.expiresAt, usage: usage ?? null });
       } catch (e) {
+        if (e.status === 429) return quotaHtml(e.detail);
+        return json({ error: String(e?.message || e) }, 502);
+      }
+    }
+
+    /* VS Code 元素在 iframe 里加载的稳定链接：每次都 302 到最新预览链接。
+       元素存的是这个地址（永不过期），预览链接 1 小时过期、机器停机的
+       问题都在这里解决（验收 #5 刷新持久化的核心）。 */
+    if (url.pathname === "/api/vscode-frame") {
+      try {
+        await ensureStarted(env);
+        await ensureCodeServer(env);
+        const p = await call(env, "POST", "/sandbox/preview", { port: 8080 });
+        return Response.redirect(p.url, 302);
+      } catch (e) {
+        if (e.status === 429) return quotaHtml(e.detail);
         return json({ error: String(e?.message || e) }, 502);
       }
     }
